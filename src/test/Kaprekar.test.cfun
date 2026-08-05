@@ -1,0 +1,51 @@
+import /capy/test/Assert
+from /Kaprekar import { Kaprekar, find_kaprekar_sequence, KAPREKAR }
+from /capy/test/CapyTest import { test_file, test }
+from /capy/test/Assert import { assert_that, assert_all }
+from /capy/lang/Primitives import { ONE_DIGIT, TWO_DIGIT, THREE_DIGIT, FOUR_DIGIT, FIVE_DIGIT, SIX_DIGIT, SEVEN_DIGIT, EIGHT_DIGIT, NINE_DIGIT, ZERO_DIGIT }
+
+fun tests(): Effect[TestFile] =
+    test_file("/Kaprekar.cfun", [
+        test("[find_kaprekar_sequence] pass KAPREKAR constant", () => assert_that(find_kaprekar_sequence(KAPREKAR).as_list()).is_equal_to([KAPREKAR])),
+        test("[find_kaprekar_sequence] pass `1234`", () =>
+            find_kaprekar_sequence_1234()
+                .recover(error => Assert.fail("[{error.kind}] {error.message}"))),
+        test('Kaprekar.diff()', () => assert_that(K1234.map(k => k.diff())).is_equal_to(K3087)),
+        test('Kaprekar new instance', () => kaprekar_new_instance().recover(error => Assert.fail("[{error.kind}] {error.message}"))),
+        test('Kaprekar same digits', () => kaprekar_same_digits()),
+        test('Kaprekar.to_string()', () => assert_that(K1234.map(k => k.to_string())).succeeds('1234')),
+    ])
+
+private fun find_kaprekar_sequence_1234(): Result[Assert] =
+    let k1234: Kaprekar <- K1234
+    let k3087: Kaprekar <- K3087
+    let k8352: Kaprekar <- K8352
+    let actual: List[Kaprekar] = find_kaprekar_sequence(k1234).as_list()
+    assert_that(actual).is_equal_to([
+        k1234,
+        k3087,
+        k8352,
+        KAPREKAR
+    ])
+
+private fun kaprekar_new_instance(): Result[Assert] =
+    let kaprekar: Kaprekar <- Kaprekar {
+        first: ONE_DIGIT,
+        second: NINE_DIGIT,
+        third: EIGHT_DIGIT,
+        fourth: TWO_DIGIT
+    }
+    assert_all([
+        assert_that(kaprekar.first).is_equal_to(ONE_DIGIT),
+        assert_that(kaprekar.second).is_equal_to(NINE_DIGIT),
+        assert_that(kaprekar.third).is_equal_to(EIGHT_DIGIT),
+        assert_that(kaprekar.fourth).is_equal_to(TWO_DIGIT),
+    ])
+
+private fun kaprekar_same_digits(): Assert =
+    assert_that(Kaprekar { ONE_DIGIT, ONE_DIGIT, ONE_DIGIT, ONE_DIGIT })
+        .fails_with_kind('kaprekar.all_equal')
+
+const K1234: Result[Kaprekar] = Kaprekar { ONE_DIGIT, TWO_DIGIT, THREE_DIGIT, FOUR_DIGIT }
+const K3087: Result[Kaprekar] = Kaprekar { THREE_DIGIT, ZERO_DIGIT, EIGHT_DIGIT, SEVEN_DIGIT }
+const K8352: Result[Kaprekar] = Kaprekar { EIGHT_DIGIT, THREE_DIGIT, FIVE_DIGIT, TWO_DIGIT }

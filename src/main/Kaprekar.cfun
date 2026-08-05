@@ -1,0 +1,74 @@
+import /capy/meta_prog/Recursive
+from /capy/collection/Seq import { Seq, Cons, End }
+from /capy/lang/Primitives import { digit, ONE_DIGIT, TWO_DIGIT, THREE_DIGIT, FOUR_DIGIT, FIVE_DIGIT, SIX_DIGIT, SEVEN_DIGIT, EIGHT_DIGIT, NINE_DIGIT, ZERO_DIGIT }
+
+data Kaprekar {
+    first: digit,
+    second: digit,
+    third: digit,
+    fourth: digit
+} with constructor {
+    if first == second & second == third & third == fourth
+    then Error { kind: "kaprekar.all_equal", message: "Kaprekar numbers cannot be all equal" }
+    else Success { * { first, second, third, fourth } }
+}
+
+private data OrderedKaprekar {
+    first: digit,
+    second: digit,
+    third: digit,
+    fourth: digit
+} with constructor {
+    if first < second | second < third | third < fourth
+    then Error { kind: "kaprekar.not_ordered", message: "Kaprekar numbers must be ordered from largest to smallest" }
+    else Success { * { first, second, third, fourth } }
+}
+
+private fun OrderedKaprekar.to_int(): int = this.first * 1000 + this.second * 100 + this.third * 10 + this.fourth
+
+private fun OrderedKaprekar.to_inverted_int(): int = this.fourth * 1000 + this.third * 100 + this.second * 10 + this.first
+
+fun Kaprekar.diff(): Kaprekar =
+    let ordered = this.order()
+    let diff: int = ordered.to_int() - ordered.to_inverted_int()
+    let a = diff / 1000
+    let b = (diff / 100) % 10
+    let c = (diff / 10) % 10
+    let d = diff % 10
+    Kaprekar! { a, b, c, d }
+
+private fun Kaprekar.order(): OrderedKaprekar =
+    let a1 = if this.first <= this.second then this.first else this.second
+    let b1 = if this.first <= this.second then this.second else this.first
+    let c1 = if this.third <= this.fourth then this.third else this.fourth
+    let d1 = if this.third <= this.fourth then this.fourth else this.third
+
+    let a2 = if a1 <= c1 then a1 else c1
+    let c2 = if a1 <= c1 then c1 else a1
+    let b2 = if b1 <= d1 then b1 else d1
+    let d2 = if b1 <= d1 then d1 else b1
+
+    let b3 = if b2 <= c2 then b2 else c2
+    let c3 = if b2 <= c2 then c2 else b2
+
+    let first: digit = d2
+    let second: digit = c3
+    let third: digit = b3
+    let fourth: digit = a2
+
+    OrderedKaprekar! { first, second, third, fourth }
+
+fun Kaprekar.to_string(): String = this.first.to_string() + this.second.to_string() + this.third.to_string() + this.fourth.to_string()
+
+const KAPREKAR: Kaprekar = Kaprekar! { SIX_DIGIT, ONE_DIGIT, SEVEN_DIGIT, FOUR_DIGIT }
+
+fun find_kaprekar_sequence(start: Kaprekar): Cons[Kaprekar] =
+    @/capy/meta_prog/Recursive
+    fun find_kaprekar_sequence_full(next: Kaprekar): Seq[Kaprekar] =
+        if next == KAPREKAR
+        then End {}
+        else
+            let diff = next.diff()
+            Cons { value: diff, rest: () => find_kaprekar_sequence_full(diff) }
+    ---
+    Cons { value: start, rest: () => find_kaprekar_sequence_full(start)}

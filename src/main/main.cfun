@@ -1,0 +1,74 @@
+import /capy/collection/List
+import /capy/collection/Seq
+import /capy/lang/String
+import /capy/lang/Effect
+import /capy/lang/Async
+
+from /capy/lang/Primitives import { to_int }
+from /capy/lang/Option import { Some, None }
+from /capy/lang/Result import { Result, Error, Success }
+from /capy/io/Console import { println }
+from /Kaprekar import { Kaprekar, find_kaprekar_sequence }
+from /capy/lang/Primitives import { digit }
+from /capy/lang/Program import { Program, DEFAULT_FAILED_EXIT_CODE }
+from /capy/collection/Seq import { Cons, End }
+
+fun main(args: Seq[String]): Effect[Program] =
+    let digits: Seq[Result[Seq[digit]]] = args | arg => parse_digits(arg)
+    let kaprekars: Seq[Result[Kaprekar]] = digits | result => result.flat_map(list => parse_kaprekar(list))
+    let solutions: Seq[Async[String]] = kaprekars | result => find_kaprekar_sequence_async(result)
+    let strings: List[Result[String]] <- Async.all(solutions)
+    let print: Effect[String] = strings | result => println(result.reduce(value => value, error => "[{error.kind}] {error.message}")) |> Effect.pure(''), (acc, print_effect) => acc.flat_map(_ => print_effect)
+    print.map(_ => Program.Success {})
+
+private fun parse_digits(string: String): Result[Seq[digit]] =
+    string
+            | char => char.to_int()
+            |> Success { Seq.to_seq([]) }, (acc, int_char) => {
+                acc.flat_map(acc_list => {
+                    int_char.flat_map(int_value => {
+                        digit { int_value }.map(digit => acc_list + digit)
+                    })
+                })
+            }
+
+private fun parse_kaprekar(seq: Seq[digit]): Result[Kaprekar] =
+    match seq with
+    case Cons cons1 -> {
+        match cons1.rest() with
+        case Cons cons2 -> {
+            match cons2.rest() with
+                case Cons cons3 -> {
+                    match cons3.rest() with
+                    case Cons cons4 -> {
+                        match cons4.rest() with
+                        case Cons -> Error { kind: "kaprekar.invalid_length", message: "Kaprekar numbers must be 4 digits long. Was more than 4." }
+                        case End -> Kaprekar { first: cons1.value, second: cons2.value, third: cons3.value, fourth: cons4.value }
+                    }
+                    case End -> Error { kind: "kaprekar.invalid_length", message: "Missing fourth digit." }
+                }
+                case End -> Error { kind: "kaprekar.invalid_length", message: "Missing third digit." }
+            }
+        case End -> Error { kind: "kaprekar.invalid_length", message: "Missing second digit." }
+    }
+    case End -> Error { kind: "kaprekar.invalid_length", message: "Missing first digit." }
+
+private fun find_kaprekar_sequence_async(result: Result[Seq[Kaprekar]]): Async[String] =
+    Async.compute(() => {
+        let r2: Result[Cons[Kaprekar]] = result.map(kaprekar => find_kaprekar_sequence(kaprekar))
+        to_string(r2)
+    })
+
+private fun to_string(result: Result[Cons[Kaprekar]]): String =
+    match result with
+    case Success { value } -> to_string(value)
+    case Error { kind, message } -> "[{kind}] {message}"
+
+private fun to_string(result: Cons[Kaprekar]): String =
+    @/capy/meta_prog/Recursive
+    fun to_string(result: Seq[Kaprekar], acc: String): String =
+        match result with
+        case Cons cons -> to_string(cons.rest(), acc + ' -> ' + cons.value.to_string())
+        case End -> acc
+    ---
+    to_string(result.rest(), result.value.to_string())
